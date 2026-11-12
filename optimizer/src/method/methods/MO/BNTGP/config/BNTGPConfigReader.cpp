@@ -1,6 +1,8 @@
 #include "BNTGPConfigReader.hpp"
 
 #include "method/configMap/SConfigMap.h"
+#include "method/methods/MO/BNTGP/config/BNTGPParameters.hpp"
+#include "method/methods/MO/BNTGP/operators/mutation/GPTreeDebloatMutation.hpp"
 
 #include <cmath>
 #include <algorithm>
@@ -131,6 +133,35 @@ namespace bntgp
                     " must be a finite value in the range [0, 1].");
             }
         }
+
+        void AssignDebloatMutationType(
+                const std::string& debloatType,
+                BNTGPParameters& parameters)
+        {
+            if (debloatType.compare("None") == 0)
+            {
+                parameters.debloat.type = BNTGPDebloatMutationType::NONE;
+            }
+            else if (debloatType.compare("MSP") == 0)
+            {
+                parameters.debloat.type = BNTGPDebloatMutationType::MSP;
+            }
+            else if (debloatType.compare("IBP") == 0)
+            {
+                parameters.debloat.type = BNTGPDebloatMutationType::IBP;
+            }
+            else if (debloatType.compare("PBP") == 0)
+            {
+                parameters.debloat.type = BNTGPDebloatMutationType::PBP;
+            }
+            else
+            {
+                throw std::invalid_argument(
+                    std::string("BNTGP configuration: ") +
+                    debloatType +
+                    " is not a supported debloat mutation type");
+            }
+        }
     }
 
     BNTGPParameters ReadBNTGPConfiguration(
@@ -155,9 +186,30 @@ namespace bntgp
             "TournamentSize",
             parameters.evolution.tournamentSize);
 
+        std::string debloatMutationType;
+        if (config.TakeValue("DebloatingMutation", debloatMutationType))
+        {
+            AssignDebloatMutationType(debloatMutationType, parameters);
+            switch (parameters.debloat.type)
+            {
+                case BNTGPDebloatMutationType::MSP:
+                    config.TakeValue("DebloatingMaxTreeSize", *parameters.debloat.maximumTreeSize);
+                    break;
+                case BNTGPDebloatMutationType::IBP:
+                    config.TakeValue("DebloatingAcceptablePValue", *parameters.debloat.acceptablePValue);
+                    break;
+                case BNTGPDebloatMutationType::PBP:
+                    config.TakeValue("DebloatingNumberOfPermutations", *parameters.debloat.numberOfPermutations);
+                    break;
+                default:
+                    break;
+            }
+        }
+
         ValidatePopulationSize(populationSize);
         ValidateGenerationCount(generationCount);
         ValidateTournamentSize(tournamentSize);
+
 
         parameters.evolution.populationSize =
             static_cast<std::size_t>(populationSize);
