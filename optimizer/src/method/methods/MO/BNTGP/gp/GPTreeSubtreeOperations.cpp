@@ -1,8 +1,12 @@
 #include "GPTreeSubtreeOperations.hpp"
+#include "method/methods/MO/BNTGP/gp/GPTypes.hpp"
 
 #include <cassert>
 #include <cstddef>
 #include <limits>
+#include <random>
+#include <unordered_set>
+#include <unordered_map>
 #include <utility>
 
 namespace bntgp::gp
@@ -236,6 +240,45 @@ namespace bntgp::gp
 
             return copiedIndex;
         }
+
+        void mapNotPrunedNodes(
+                const GPTree::NodeContainer& nodes,
+                const NodeIndex currentIndex,
+                const std::unordered_set<NodeIndex>& indicesToPrune,
+                std::unordered_set<NodeIndex>& validNodes)
+        {
+            if (indicesToPrune.count(currentIndex) > 0 || currentIndex == InvalidNodeIndex)
+            {
+                return;
+            }
+            validNodes.insert(currentIndex);
+            mapNotPrunedNodes(nodes, nodes[currentIndex].left, indicesToPrune, validNodes);
+            mapNotPrunedNodes(nodes, nodes[currentIndex].right, indicesToPrune, validNodes);
+
+        }
+
+        void collectTerminals(NodeIndex index, 
+                              const GPTree::NodeContainer& nodes,
+                              std::vector<NodeIndex>& terminals)
+        {
+            const GPNode& currentNode = nodes.at(index);
+            switch (currentNode.kind)
+            {
+                case NodeKind::FEATURE:
+                case NodeKind::CONST:
+                    terminals.push_back(index);
+                    break;
+                case NodeKind::UNARY:
+                    collectTerminals(currentNode.left, nodes, terminals);
+                    break;
+                case NodeKind::BINARY:
+                    collectTerminals(currentNode.left, nodes, terminals);
+                    collectTerminals(currentNode.right, nodes, terminals);
+                    break;
+            }
+        }
+
+
     }
 
     void GPTreeSubtreeOperations::collectNodeIndices(
@@ -418,5 +461,61 @@ namespace bntgp::gp
             std::move(outputNodes),
             newRoot
         };
+    }
+
+    GPTree GPTreeSubtreeOperations::pruneSubtree(
+            const GPTree& tree,
+            std::vector<NodeIndex> indicesToPrune,
+            std::vector<GPNode> replacementNodes)
+    {
+        assert(indicesToPrune.size() == replacementNodes.size());
+
+        // Identify not pruned nodes
+        std::unordered_set<NodeIndex> validNodes;
+        const GPTree::NodeContainer& nodes = tree.nodes();
+        std::unordered_set<NodeIndex> indicesToPruneSet(indicesToPrune.cbegin(),
+                                                        indicesToPrune.cend());
+        mapNotPrunedNodes(nodes, tree.rootIndex(), indicesToPruneSet, validNodes);
+
+        // Copy valid nodes and map their indices
+        GPTree::NodeContainer outputNodes;
+        outputNodes.reserve(validNodes.size() + 1);
+        std::unordered_map<NodeIndex, NodeIndex> oldNewIndicesMap;
+        NodeIndex newTreeIndex = 0;
+        for (auto it = validNodes.begin() ; it != validNodes.end(); ++it)
+        {
+            outputNodes.push_back(nodes.at((*it)));
+            oldNewIndicesMap[(*it)] = newTreeIndex;
+            newTreeIndex++;
+        }
+
+        // At the end, add the new node and map the root of pruned subtrees to it
+        for (std::size_t i = 0; i < indicesToPrune.size(); i++)
+        {
+            outputNodes.push_back(std::move(replacementNodes[i]));
+            oldNewIndicesMap[indicesToPrune[i]] = outputNodes.size()-1;
+        }
+        oldNewIndicesMap[InvalidNodeIndex] = InvalidNodeIndex; 
+
+        // Remap children to new indices
+        for (GPNode& node: outputNodes)
+        {
+            node.left = oldNewIndicesMap[node.left];
+            node.right = oldNewIndicesMap[node.right];
+        }
+
+        return GPTree(outputNodes, oldNewIndicesMap[tree.rootIndex()]);
+    }
+
+    NodeIndex GPTreeSubtreeOperations::selectRandomTerminal(NodeIndex index, 
+                                   const GPTree::NodeContainer& nodes,
+                                   std::mt19937 randomEngine)
+    {
+        std::vector<NodeIndex> terminals;
+        collectTerminals(index, nodes, terminals);
+        assert(terminals.size() > 0);
+        std::uniform_int_distribution<int> dist(0, terminals.size()-1);
+        int chosenTerminalIndex = dist(randomEngine);
+        return terminals[chosenTerminalIndex];
     }
 }

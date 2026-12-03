@@ -1,7 +1,9 @@
 #pragma once
 
 #include "GPTree.hpp"
+#include "method/methods/MO/BNTGP/gp/GPTypes.hpp"
 
+#include <random>
 #include <vector>
 
 namespace bntgp::gp
@@ -27,6 +29,20 @@ namespace bntgp::gp
             NodeIndex replacedNode,
             const GPTree& donor
         );
+
+        [[nodiscard]]
+        GPTree pruneSubtree(
+                const GPTree& tree,
+                std::vector<NodeIndex> indicesToPrune,
+                std::vector<GPNode> replacementNodes
+        );
+
+        [[nodiscard]]
+        NodeIndex selectRandomTerminal(
+                NodeIndex index,
+                const GPTree::NodeContainer& nodes,
+                std::mt19937 randomEngine);
+
 
     private:
         std::vector<NodeIndex> traversalOrder_{};

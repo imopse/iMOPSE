@@ -3,7 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include "../gp/GPFeatureMask.hpp"
+#include "method/methods/MO/BNTGP/gp/FeatureValues.hpp"
 
 namespace bntgp
 {
@@ -19,6 +21,25 @@ namespace bntgp
         double crossoverProbability{ 0.60 };
         double parameterMutationProbability{ 0.01 };
         double structuralMutationProbability{ 0.01 };
+        std::string debloatMutationArguments { "" };
+    };
+
+    enum class BNTGPDebloatMutationType
+    {
+        NONE = 0,
+        MSP,
+        IBP,
+        PBP
+    };
+    
+    struct DebloatParameters final
+    {
+        BNTGPDebloatMutationType type{ BNTGPDebloatMutationType::NONE };
+        std::optional<std::size_t> maximumTreeSize{ std::nullopt };
+        std::optional<std::vector<gp::FeatureValuesView>> featureValues{ std::nullopt };
+        std::optional<int> numberOfPermutations{ std::nullopt };
+        std::optional<double> acceptablePValue{ std::nullopt };
+        std::optional<std::mt19937> rng{ std::nullopt };
     };
 
     struct TreeParameters final
@@ -78,6 +99,7 @@ namespace bntgp
     {
         EvolutionParameters evolution{};
         VariationParameters variation{};
+        DebloatParameters debloat{};
         TreeParameters tree{};
         gp::GPFeatureMask enabledFeatures{ gp::r23GPFeatures() };
         LoggingParameters logging{};

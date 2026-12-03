@@ -5,7 +5,9 @@
 #include "../operators/crossover/GPTreeCrossover.hpp"
 #include "../operators/mutation/GPTreeStructuralMutation.hpp"
 #include "BNTGPVariationTrace.hpp"
+#include "method/methods/MO/BNTGP/operators/mutation/GPTreeDebloatMutation.hpp"
 
+#include <memory>
 #include <random>
 
 namespace bntgp
@@ -38,5 +40,6 @@ namespace bntgp
 
         gp::GPTreeCrossover crossover_{};
         gp::GPTreeStructuralMutation structuralMutation_{};
+        std::unique_ptr<gp::ABNTGPDebloatMutation> pruning_;
     };
 }
