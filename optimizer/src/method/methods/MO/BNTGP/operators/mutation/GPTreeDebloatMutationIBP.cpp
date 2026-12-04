@@ -49,7 +49,6 @@ namespace bntgp::gp
             default:
                 break;
         }
-
     }
     
     void BNTGPDebloatMutationIBP::apply(BNTGPIndividual& individual)
@@ -124,7 +123,6 @@ namespace bntgp::gp
             }
         }
 
-        // Remove all nodes that are part of pruned subtrees
         std::unordered_set<NodeIndex> reachableNodes;
         std::unordered_set<NodeIndex> subtreesToPruneSet(subtreesToPrune.cbegin(), subtreesToPrune.cend());
         traverseTree(individual.tree().rootIndex(), individual.tree().nodes(), subtreesToPruneSet, reachableNodes);

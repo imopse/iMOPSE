@@ -186,26 +186,6 @@ namespace bntgp
             "TournamentSize",
             parameters.evolution.tournamentSize);
 
-        std::string debloatMutationType;
-        if (config.TakeValue("DebloatingMutation", debloatMutationType))
-        {
-            AssignDebloatMutationType(debloatMutationType, parameters);
-            switch (parameters.debloat.type)
-            {
-                case BNTGPDebloatMutationType::MSP:
-                    config.TakeValue("DebloatingMaxTreeSize", *parameters.debloat.maximumTreeSize);
-                    break;
-                case BNTGPDebloatMutationType::IBP:
-                    config.TakeValue("DebloatingAcceptablePValue", *parameters.debloat.acceptablePValue);
-                    break;
-                case BNTGPDebloatMutationType::PBP:
-                    config.TakeValue("DebloatingNumberOfPermutations", *parameters.debloat.numberOfPermutations);
-                    break;
-                default:
-                    break;
-            }
-        }
-
         ValidatePopulationSize(populationSize);
         ValidateGenerationCount(generationCount);
         ValidateTournamentSize(tournamentSize);

@@ -479,7 +479,7 @@ namespace bntgp::gp
 
         // Copy valid nodes and map their indices
         GPTree::NodeContainer outputNodes;
-        outputNodes.reserve(validNodes.size() + 1);
+        outputNodes.reserve(validNodes.size() +  replacementNodes.size());
         std::unordered_map<NodeIndex, NodeIndex> oldNewIndicesMap;
         NodeIndex newTreeIndex = 0;
         for (auto it = validNodes.begin() ; it != validNodes.end(); ++it)

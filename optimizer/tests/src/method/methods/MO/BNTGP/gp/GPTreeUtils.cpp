@@ -1,6 +1,8 @@
 #include "GPTreeUtils.hpp"
 #include "method/methods/MO/BNTGP/gp/GPTree.hpp"
 #include "method/methods/MO/BNTGP/gp/GPTypes.hpp"
+#include <method/methods/MO/BNTGP/gp/GPTreeEvaluator.hpp>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <iostream>
@@ -114,6 +116,10 @@ namespace bntgp::gp
 
     std::optional<GPTree> GPTreeExpressionParser::getTree()
     {
+        if (parsedTree.has_value())
+        {
+            return parsedTree;
+        }
         NodeIndex rootIndex;
         try 
         {
@@ -124,6 +130,7 @@ namespace bntgp::gp
             std::cerr << e.what() << std::endl;
             return std::nullopt;
         }
+        parsedTree = GPTree{ nodes_, rootIndex };
         return GPTree{ std::move(nodes_), rootIndex };
     }
 
@@ -158,11 +165,36 @@ namespace bntgp::gp
                 return true;
 
             case NodeKind::UNARY:
-                return originalNode.unaryOperation == prunedNode.unaryOperation;
+                return originalNode.unaryOperation == prunedNode.unaryOperation 
+                    && areEqual(originalNode.left, originalNodes, prunedNode.left, prunedNodes);
 
             case NodeKind::BINARY:
-                return originalNode.binaryOperation == prunedNode.binaryOperation;
+                return originalNode.binaryOperation == prunedNode.binaryOperation
+                    && areEqual(originalNode.left, originalNodes, prunedNode.left, prunedNodes)
+                    && areEqual(originalNode.right, originalNodes, prunedNode.right, prunedNodes);
         }
         return false;
     }
+
+    double GPTreeComparator::calculateDifference(const GPTree& tree1, const GPTree& tree2, 
+            const std::vector<FeatureValuesView>& featureValues,
+            std::vector<double>& tree1Values, std::vector<double>& tree2Values)
+    {
+        constexpr double ProtectedDivisionEpsilon = 1.0e-9;
+
+        for (const FeatureValuesView& feature : featureValues)
+        {
+            double value1 = evaluateTree(tree1, feature);
+            double value2 = evaluateTree(tree2, feature);
+            tree1Values.push_back(value1);
+            tree2Values.push_back(value2);
+        }
+        double mean1 = std::accumulate(tree1Values.begin(), tree1Values.end(), 0.0) / tree1Values.size();
+        double mean2 = std::accumulate(tree2Values.begin(), tree2Values.end(), 0.0) / tree2Values.size();
+        return std::fabs(mean2) <
+            ProtectedDivisionEpsilon
+            ? std::fabs(mean1 - mean2)
+            : std::fabs(mean1 - mean2) / mean1;
+    }
 }
+

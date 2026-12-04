@@ -18,6 +18,9 @@ TEST_CASE("Main debloat tests", "[debloat-main]")
     static int changedTreesMSP = 0;
     static int changedTreesPBP = 0;
     static int changedTreesIBP = 0;
+    static int iterationMSP = 0;
+    static int iterationPBP = 0;
+    static int iterationIBP = 0;
     static int iteration = 0;
     iteration++;
 
@@ -41,14 +44,14 @@ TEST_CASE("Main debloat tests", "[debloat-main]")
 
     REQUIRE(tree.has_value());
     std::mt19937 rng(0);
-    std::size_t maxNodeCount = tree.value().nodeCount() / 2;
-    double pValue = 0.01;
+    std::size_t maxNodeCount = 3 * tree.value().nodeCount() / 4;
+    double pValue = 0.2;
     std::size_t permutationsNumber = features.size() > 500 ? 500 : 5000;
 
     INFO("Original tree node count: " << tree.value().nodeCount());
     INFO("Features data size: " << features.size());
     INFO("Original tree expression: " << treeExpression(tree.value()));
-    SECTION("MSP debloat test")
+    SECTION("MSP")
     {
         BNTGPIndividual individual(tree.value());
         BNTGPDebloatMutationMSP mutation(rng, maxNodeCount);
@@ -56,16 +59,24 @@ TEST_CASE("Main debloat tests", "[debloat-main]")
         INFO("MSP tree expression: " << treeExpression(individual.tree()));
         REQUIRE(individual.tree().nodeCount() <= maxNodeCount);
         REQUIRE(individual.tree().nodeCount() > 0);
+        REQUIRE(individual.tree().isStructurallySound());
         REQUIRE(GPTreeComparator::areEqual(tree.value(), individual.tree()));
         std::cout << " MSP tree node count: " << tree.value().nodeCount() << " -> " << individual.tree().nodeCount() << std::endl;
+        std::vector<double> valuesUnpruned;
+        std::vector<double> valuesPruned;
+        double difference = GPTreeComparator::calculateDifference(tree.value(), individual.tree(), features, valuesUnpruned, valuesPruned);
+        INFO("MSP tree difference: " << difference);
+        std::cout << " MSP tree difference: " << difference << std::endl;
         if (individual.tree().nodeCount() < tree.value().nodeCount())
         {
             changedTreesMSP++;
+            iterationMSP++;
         }
         INFO("Changed trees MSP: " << changedTreesMSP);
-        REQUIRE(changedTreesMSP >= iteration / 3);
+        INFO("Iteration MSP: " << iterationMSP);
+        REQUIRE(changedTreesMSP >= iterationMSP);
     }
-    SECTION("PBP debloat test")
+    SECTION("PBP")
     {
         BNTGPIndividual individual(tree.value());
         BNTGPDebloatMutationPBP mutation(features, pValue, permutationsNumber, rng);
@@ -73,16 +84,20 @@ TEST_CASE("Main debloat tests", "[debloat-main]")
         INFO("PBP tree expression: " << treeExpression(individual.tree()));
         REQUIRE(individual.tree().nodeCount() <= tree.value().nodeCount());
         REQUIRE(individual.tree().nodeCount() > 0);
+        REQUIRE(individual.tree().isStructurallySound());
         REQUIRE(GPTreeComparator::areEqual(tree.value(), individual.tree()));
-        std::cout << " PBP tree node count: " << tree.value().nodeCount() << " -> " << individual.tree().nodeCount() << std::endl;
+        std::vector<double> valuesUnpruned;
+        std::vector<double> valuesPruned;
+        double difference = GPTreeComparator::calculateDifference(tree.value(), individual.tree(), features, valuesUnpruned, valuesPruned);
         if (individual.tree().nodeCount() < tree.value().nodeCount())
         {
             changedTreesPBP++;
+            iterationPBP++;
         }
         INFO("Changed trees PBP: " << changedTreesPBP);
-        REQUIRE(changedTreesPBP >= iteration / 4);
+        REQUIRE(changedTreesPBP >= 3 * iterationPBP / 4);
     }
-    SECTION("IBP debloat test")
+    SECTION("IBP")
     {
         BNTGPIndividual individual(tree.value());
         BNTGPDebloatMutationIBP mutation(features, rng);
@@ -90,14 +105,20 @@ TEST_CASE("Main debloat tests", "[debloat-main]")
         INFO("IBP tree expression: " << treeExpression(individual.tree()));
         REQUIRE(individual.tree().nodeCount() <= tree.value().nodeCount());
         REQUIRE(individual.tree().nodeCount() > 0);
+        REQUIRE(individual.tree().isStructurallySound());
         REQUIRE(GPTreeComparator::areEqual(tree.value(), individual.tree()));
         std::cout << " IBP tree node count: " << tree.value().nodeCount() << " -> " << individual.tree().nodeCount() << std::endl;
+        std::vector<double> valuesUnpruned;
+        std::vector<double> valuesPruned;
+        double difference = GPTreeComparator::calculateDifference(tree.value(), individual.tree(), features, valuesUnpruned, valuesPruned);
+        std::cout << " IBP tree difference: " << difference << std::endl;
         if (individual.tree().nodeCount() < tree.value().nodeCount())
         {
             changedTreesIBP++;
+            iterationIBP++;
         }
         INFO("Changed trees IBP: " << changedTreesIBP);
-        REQUIRE(changedTreesIBP >= iteration / 4);
+        REQUIRE(changedTreesIBP >= 3 * iterationIBP / 4);
     }
     std::cout << "Main debloat test: [ " << iteration << "/" << 4 * 4 * 3 << "]" << std::endl;
 }

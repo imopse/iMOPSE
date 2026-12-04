@@ -43,63 +43,6 @@ namespace bntgp::gp
         return false;
     }
 
-    template <typename Recurse>
-    double BNTGPDebloatMutationPBP::evaluateNode(NodeIndex index, 
-                                                 FeatureValuesView individual,
-                                                 const GPTree::NodeContainer& nodes,
-                                                 Recurse && recurse)
-    {
-        const GPNode& node = nodes.at(index);
-        double nodeValue;
-        switch (node.kind)
-        {
-            case NodeKind::CONST:
-                nodeValue = node.constant;
-            case NodeKind::FEATURE:
-                nodeValue = individual[node.feature];
-        case NodeKind::BINARY:
-            {
-                double leftValue = recurse(node.left);
-                double rightValue = recurse(node.right);
-                switch(node.binaryOperation)
-                {
-                    case BinaryOp::ADD:
-                        nodeValue = leftValue + rightValue;
-                        break;
-                    case BinaryOp::SUB:
-                        nodeValue = leftValue - rightValue;
-                        break;
-                    case BinaryOp::MUL:
-                        nodeValue = leftValue * rightValue;
-                        break;
-                    case BinaryOp::DIV:
-                        nodeValue = leftValue / rightValue;
-                        break;
-                    case BinaryOp::MIN:
-                        nodeValue = std::min(leftValue, rightValue); 
-                        break;
-                    case BinaryOp::MAX:
-                        nodeValue = std::max(leftValue, rightValue); 
-                        break;
-                }
-            }
-            case NodeKind::UNARY:
-            {
-                double childValue = recurse(node.left);
-                switch(node.unaryOperation)
-                {
-                    case UnaryOp::NEG:
-                        nodeValue = -1.0 * childValue;
-                        break;
-                    case UnaryOp::ABS:
-                        nodeValue = std::abs(childValue);
-                        break;
-                }
-            }
-        }
-        return nodeValue;
-    }
-
     double BNTGPDebloatMutationPBP::treeEvaluatePrune(NodeIndex index, 
                                                       FeatureValuesView individual,
                                                       const GPTree::NodeContainer& nodes, 
@@ -116,6 +59,7 @@ namespace bntgp::gp
         };
         return evaluateNode(index, individual, nodes, recurse);
     }
+
 
     double BNTGPDebloatMutationPBP::treeEvaluateAccumulate(NodeIndex index, 
                                                           FeatureValuesView individual,
@@ -135,24 +79,26 @@ namespace bntgp::gp
                                                        TreeValues B)
     {
         assert(A.size() == B.size());
-        std::for_each(A.begin(), A.end(), [](double& value) { value = std::sqrt(std::abs(value)); });
-        std::for_each(B.begin(), B.end(), [](double& value) { value = std::sqrt(std::abs(value)); });
+        int sizeA = A.size();
+        int sizeB = B.size();
 
         TreeValues combined = A;
         combined.insert(combined.end(), B.cbegin(), B.cend());
-        TreeValues originalCombined = combined;
-
-        const int sizeA = A.size();
-        const int sizeB = B.size();
-
         auto mean = [](const TreeValues& vector) 
         {
             return std::accumulate(vector.cbegin(), vector.cend(), 0.0) / vector.size();
         };
+        TreeValues originalCombined = combined;
+
+
         double permutationNumber = numberOfPermutations_;
-        if (std::pow(2, combined.size()) < numberOfPermutations_)
+        //Implement Stirling approximation to calculate the number of permutations and limit the number of permutations to half of the total number of permutations
+        const double n = static_cast<double>(combined.size());
+        const double PI = 3.14159265358979323846;
+        int permutationLimit = static_cast<int>(n * logl(n) - n + 0.5L * logl(2 * PI * n));
+        if (permutationLimit < numberOfPermutations_)
         {
-            permutationNumber = std::pow(2, combined.size());
+            permutationNumber = permutationLimit;
         }
 
         double observedDifference = mean(A) - mean(B);
@@ -171,7 +117,7 @@ namespace bntgp::gp
                 combined[j] = originalCombined[shuffled[j]];
             }
             double meanA = std::accumulate(combined.cbegin(), combined.cbegin() + sizeA, 0.0) / sizeA;
-            double meanB = std::accumulate(combined.cbegin() + sizeB, combined.cend(), 0.0) / sizeB;
+            double meanB = std::accumulate(combined.cbegin() + sizeA, combined.cend(), 0.0) / sizeB;
             double permutedDifference = meanA - meanB;
             if (std::abs(permutedDifference) >= std::abs(observedDifference))
             {
@@ -212,10 +158,16 @@ namespace bntgp::gp
 
     void BNTGPDebloatMutationPBP::findSubtreesToPrune(NodeIndex rootIndex,
                                                       const GPTree::NodeContainer& nodes,
-                                                      TreeValues& unprunedTreeValues, 
+                                                      TreeValues unprunedTreeValues, 
                                                       const TreeValues& nodesExpectedValues, 
                                                       std::vector<NodeState>& nodesState)
     {
+        auto squareErrors = [&](double& value) { 
+                int sign = (value >= 0) ? 1 : -1;
+                value = sign * std::sqrt(std::abs(
+                            value - nodesExpectedValues[rootIndex])); 
+                };
+        std::for_each(unprunedTreeValues.begin(), unprunedTreeValues.end(), squareErrors);
         while(findNodeAndSetStateTo(NodeState::UNTESTED, NodeState::TESTING, 
                                     rootIndex, nodes, nodesState))
         {
@@ -227,16 +179,19 @@ namespace bntgp::gp
                                                  nodesState, nodesExpectedValues);
                 prunedTreeValues.push_back(value);
             }
+            std::for_each(prunedTreeValues.begin(), prunedTreeValues.end(), squareErrors);
             double pValue = runPermutationTest(prunedTreeValues, unprunedTreeValues);
             bool testPassed = pValue >= acceptablePValue_;
             if (!testPassed)
             {
-                assert(findNodeAndSetStateTo(NodeState::TESTING, NodeState::FAILED,
-                                          rootIndex, nodes, nodesState));
+                bool found = findNodeAndSetStateTo(NodeState::TESTING, NodeState::FAILED,
+                                  rootIndex, nodes, nodesState);
+                assert(found);
                 continue;
             }
-            assert(findNodeAndSetStateTo(NodeState::TESTING, NodeState::PRUNED,
-                                  rootIndex, nodes, nodesState));
+            bool found = findNodeAndSetStateTo(NodeState::TESTING, NodeState::PRUNED,
+                                  rootIndex, nodes, nodesState);
+            assert(found);
         }
     }
 

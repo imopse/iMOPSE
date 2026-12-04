@@ -51,4 +51,63 @@ TEST_CASE("Simple tree parsed by GPTreeExpressionParser")
     REQUIRE(nodeRRL.feature == FeatureId::CHEAPEST_COST_NOW);
 }
 
+TEST_CASE("Tree comparator areEqual tests", "[GPTreeComparator]")
+{
+    SECTION("Comparing two identical simple trees")
+    {
+        const std::string& testExpression = TestExpressions::simple;
+        bntgp::gp::GPTreeExpressionParser parser(testExpression);
+        auto tree1 = parser.getTree();
+        REQUIRE(tree1);
+        auto tree2 = parser.getTree();
+        REQUIRE(tree2);
+        REQUIRE(GPTreeComparator::areEqual(tree1.value(), tree2.value()));
+    }
+
+    SECTION("Comparing two completely different trees")
+    {
+        const std::string& testExpression1 = TestExpressions::size51;
+        bntgp::gp::GPTreeExpressionParser parser1(testExpression1);
+        auto tree1 = parser1.getTree();
+        REQUIRE(tree1);
+
+        const std::string& testExpression2 = TestExpressions::size129;
+        bntgp::gp::GPTreeExpressionParser parser2(testExpression2);
+        auto tree2 = parser2.getTree();
+        REQUIRE(tree2);
+
+        REQUIRE_FALSE(GPTreeComparator::areEqual(tree1.value(), tree2.value()));
+    }
+
+    SECTION("Comparing two trees with one different binary operation")
+    {
+        std::string testExpression1 = "ADD(MUL(DUR,REQ),DIV(NEG(AVAIL),CHEAP))";
+        bntgp::gp::GPTreeExpressionParser parser1(testExpression1);
+        auto tree1 = parser1.getTree();
+        REQUIRE(tree1);
+
+        std::string testExpression2 = "ADD(MUL(DUR,REQ),ADD(NEG(AVAIL),CHEAP))";
+        bntgp::gp::GPTreeExpressionParser parser2(testExpression2);
+        auto tree2 = parser2.getTree();
+        REQUIRE(tree2);
+
+        REQUIRE_FALSE(GPTreeComparator::areEqual(tree1.value(), tree2.value()));
+    }
+
+    SECTION("Comparing two trees with slightly different structure peration")
+    {
+        std::string testExpression1 = "ADD(MUL(DUR,REQ),DIV(NEG(AVAIL),CHEAP))";
+        bntgp::gp::GPTreeExpressionParser parser1(testExpression1);
+        auto tree1 = parser1.getTree();
+        REQUIRE(tree1);
+
+        std::string testExpression2 = "ADD(MUL(DUR,REQ),NEG(DIV(AVAIL,CHEAP)))";
+        bntgp::gp::GPTreeExpressionParser parser2(testExpression2);
+        auto tree2 = parser2.getTree();
+        REQUIRE(tree2);
+
+        REQUIRE_FALSE(GPTreeComparator::areEqual(tree1.value(), tree2.value()));
+    }
+    
+}
 } // namespace bntgp::gp

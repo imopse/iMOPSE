@@ -1,4 +1,5 @@
 #pragma once
+#include "method/methods/MO/BNTGP/gp/FeatureValues.hpp"
 #include "method/methods/MO/BNTGP/gp/GPTree.hpp"
 #include "method/methods/MO/BNTGP/gp/GPTypes.hpp"
 #include <string>
@@ -11,15 +12,20 @@ namespace bntgp::gp
     {
         public:
             static bool areEqual(const GPTree& originalTree, const GPTree& prunedTree);
+            static double calculateDifference(const GPTree& tree1, const GPTree& tree2, 
+                    const std::vector<FeatureValuesView>& featureValues,
+                    std::vector<double>& tree1Values, std::vector<double>& tree2Values);
         private:
             static bool areEqual(NodeIndex originalIndex, const GPTree::NodeContainer& originalNodes, NodeIndex prunedIndex, const GPTree::NodeContainer& prunedNodes);
     };
+
     class GPTreeExpressionParser
     {
     public:
         GPTreeExpressionParser(const std::string& input);
         std::optional<GPTree> getTree();
     private:
+        std::optional<GPTree> parsedTree = std::nullopt;
         const std::string& input_;
         std::size_t position_ = 0;
         std::vector<GPNode> nodes_;

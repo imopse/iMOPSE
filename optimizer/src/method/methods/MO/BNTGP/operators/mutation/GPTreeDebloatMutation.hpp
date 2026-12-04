@@ -21,7 +21,7 @@ namespace bntgp::gp
         BNTGPDebloatMutationMSP(std::mt19937 randomEngine, std::size_t maximumTreeSize);
         virtual void apply(BNTGPIndividual& individual) override;
     private:
-        unsigned int calculateSubtreeSize(NodeIndex index, const NodeContainer& nodes);
+        unsigned int calculateSubtreeSize(NodeIndex index, const NodeContainer& nodes, std::vector<double>& valuesCache);
         NodeIndex selectRandomTerminal(NodeIndex index, const NodeContainer& nodes);
         void collectTerminals(NodeIndex index, const NodeContainer& nodes, std::vector<NodeIndex>&);
 
@@ -83,7 +83,7 @@ namespace bntgp::gp
                               TreeValues& unprunedTreeValues);
         void findSubtreesToPrune(NodeIndex rootIndex,
                                  const GPTree::NodeContainer& nodes,
-                                 TreeValues& unprunedTreeValues, 
+                                 TreeValues unprunedTreeValues, 
                                  const TreeValues& nodesExpectedValues, 
                                  std::vector<NodeState>& nodesState);
         double runPermutationTest(TreeValues prunedTreeValues,
