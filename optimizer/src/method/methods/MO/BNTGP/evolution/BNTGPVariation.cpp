@@ -1,6 +1,7 @@
 #include "BNTGPVariation.hpp"
 
 #include "../operators/mutation/GPTreeParameterMutation.hpp"
+#include "../operators/mutation/GPTreeDebloatMutation.hpp"
 
 #include <cassert>
 #include <random>
@@ -152,6 +153,12 @@ namespace bntgp
             ? &trace->secondChild
             : nullptr
         );
+
+        if (pruning_ != nullptr)
+        {
+            pruning_->apply(firstOffspring);
+            pruning_->apply(secondOffspring);
+        }
     }
 
     void BNTGPVariation::

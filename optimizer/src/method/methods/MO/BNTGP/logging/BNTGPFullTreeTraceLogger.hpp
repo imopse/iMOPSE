@@ -11,6 +11,9 @@
 
 namespace bntgp
 {
+#ifdef BUILDTEST
+        std::string treeExpression(const gp::GPTree& tree);
+#endif
     class BNTGPFullTreeTraceLogger final : public IBNTGPLogger
     {
     public:
