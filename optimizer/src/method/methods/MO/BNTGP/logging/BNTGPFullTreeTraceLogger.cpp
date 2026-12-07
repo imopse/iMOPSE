@@ -300,6 +300,9 @@ namespace bntgp
             output << "UNKNOWN_NODE";
         }
 
+#ifdef BUILDTEST
+    }
+#endif
         [[nodiscard]]
         std::string treeExpression(const gp::GPTree& tree)
         {
@@ -312,6 +315,10 @@ namespace bntgp
             appendTreeExpression(output, tree, tree.rootIndex());
             return output.str();
         }
+#ifdef BUILDTEST
+namespace
+{
+#endif
 
         [[nodiscard]]
         std::string exactNodeSerialization(const gp::GPTree& tree)
